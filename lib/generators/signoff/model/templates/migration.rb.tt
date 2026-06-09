@@ -1,0 +1,9 @@
+# frozen_string_literal: true
+
+class <%= migration_class_name %> < ActiveRecord::Migration<%= migration_version %>
+  def change
+    add_column :<%= table_name %>, :<%= column_name %>, :string,
+               null: false, default: <%= initial_state.inspect %>
+    add_index :<%= table_name %>, :<%= column_name %>
+  end
+end

@@ -1,5 +1,5 @@
 # frozen_string_literal: true
 
-module ApprovalWorkflow
+module Signoff
   VERSION = "0.1.0"
 end

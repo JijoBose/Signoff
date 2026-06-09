@@ -1,0 +1,32 @@
+# frozen_string_literal: true
+
+class CreateSignoffEvents < ActiveRecord::Migration<%= migration_version %>
+  def change
+    create_table :<%= table_name %> do |t|
+      t.string   :workflowable_type, null: false
+      t.bigint   :workflowable_id,   null: false
+      t.bigint   :user_id
+      t.string   :action,            null: false
+      t.string   :from_state
+      t.string   :to_state,          null: false
+      t.text     :comment
+      t.jsonb    :metadata,          null: false, default: {}
+      t.string   :ip_address
+      t.string   :user_agent
+      t.datetime :created_at,        null: false
+    end
+
+    add_index :<%= table_name %>, :workflowable_type
+    add_index :<%= table_name %>, :workflowable_id
+    add_index :<%= table_name %>, :created_at
+    add_index :<%= table_name %>, %i[workflowable_type workflowable_id created_at],
+              name: "idx_signoff_events_on_workflowable_and_created_at"
+    add_index :<%= table_name %>, %i[workflowable_type workflowable_id action created_at],
+              name: "idx_signoff_events_on_workflowable_and_action"
+    add_index :<%= table_name %>, :user_id
+<%- unless options[:skip_metadata_index] -%>
+    add_index :<%= table_name %>, :metadata, using: :gin,
+              name: "idx_signoff_events_on_metadata"
+<%- end -%>
+  end
+end

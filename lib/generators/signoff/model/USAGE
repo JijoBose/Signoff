@@ -1,0 +1,11 @@
+Description:
+    Adds the signoff state column (default: approval_state) to a
+    model's table, with a sensible default and an index for fast state scopes.
+
+Example:
+    rails generate signoff:model ExpenseReport
+
+    rails generate signoff:model Invoice --column=workflow_state --initial=pending
+
+    This will create:
+        db/migrate/XXXXXXXXXXXXXX_add_approval_state_to_expense_reports.rb

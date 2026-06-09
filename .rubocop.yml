@@ -1,8 +1,89 @@
+plugins:
+  - rubocop-rspec
+
 AllCops:
   TargetRubyVersion: 3.2
+  NewCops: enable
+  SuggestExtensions: false
+  Exclude:
+    - "bin/**/*"
+    - "examples/**/*"
+    - "spec/dummy/**/*"
+    - "vendor/**/*"
+    - "tmp/**/*"
+    - "lib/generators/**/templates/**/*"
 
+# This gem is a DSL with intentionally large concern/definition objects.
+Metrics/AbcSize:
+  Enabled: false
+Metrics/BlockLength:
+  Enabled: false
+Metrics/ClassLength:
+  Enabled: false
+Metrics/CyclomaticComplexity:
+  Enabled: false
+Metrics/PerceivedComplexity:
+  Enabled: false
+Metrics/MethodLength:
+  Enabled: false
+Metrics/ModuleLength:
+  Enabled: false
+Metrics/ParameterLists:
+  Enabled: false
+
+Layout/LineLength:
+  Max: 100
+
+Style/Documentation:
+  Enabled: false
 Style/StringLiterals:
   EnforcedStyle: double_quotes
-
 Style/StringLiteralsInInterpolation:
   EnforcedStyle: double_quotes
+
+# Keep the explicit leading :: when referring to the top-level Rails namespace.
+Style/RedundantConstantBase:
+  Enabled: false
+# Accessors are deliberately separated by their documentation comments.
+Style/AccessorGrouping:
+  Enabled: false
+Style/Alias:
+  EnforcedStyle: prefer_alias_method
+# Bang methods return true on success and raise otherwise.
+Naming/PredicateMethod:
+  Enabled: false
+Naming/PredicatePrefix:
+  Enabled: false
+Naming/MethodParameterName:
+  AllowedNames: [to, id, ip]
+Naming/MemoizedInstanceVariableName:
+  Enabled: false
+
+# Authorization/callback guards are intentionally written as explicit blocks
+# so the |user| / |user, record| signatures are self-documenting.
+Style/SymbolProc:
+  Exclude:
+    - "spec/**/*"
+
+RSpec/ExampleLength:
+  Enabled: false
+RSpec/MultipleExpectations:
+  Enabled: false
+RSpec/NestedGroups:
+  Max: 5
+RSpec/MultipleMemoizedHelpers:
+  Enabled: false
+RSpec/SpecFilePathFormat:
+  Enabled: false
+RSpec/DescribeClass:
+  Enabled: false
+RSpec/ContextWording:
+  Enabled: false
+RSpec/ExpectChange:
+  Enabled: false
+RSpec/MultipleDescribes:
+  Enabled: false
+RSpec/DescribeMethod:
+  Enabled: false
+RSpec/LetSetup:
+  Enabled: false

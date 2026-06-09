@@ -1,0 +1,13 @@
+Description:
+    Installs Signoff. Creates the immutable audit events table
+    migration (PostgreSQL JSONB) and a configuration initializer.
+
+Example:
+    rails generate signoff:install
+
+    This will create:
+        config/initializers/signoff.rb
+        db/migrate/XXXXXXXXXXXXXX_create_signoff_events.rb
+
+    Options:
+        --table-name=signoff_events

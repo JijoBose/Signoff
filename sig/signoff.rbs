@@ -1,0 +1,53 @@
+module Signoff
+  VERSION: String
+
+  def self.configuration: () -> Configuration
+  def self.config: () -> Configuration
+  def self.configure: () { (Configuration) -> void } -> void
+  def self.reset_configuration!: () -> Configuration
+
+  class Error < StandardError
+  end
+
+  class DefinitionError < Error
+  end
+
+  class InvalidTransitionError < Error
+  end
+
+  class UnauthorizedError < Error
+  end
+
+  class NotConfiguredError < Error
+  end
+
+  class MissingColumnError < Error
+  end
+
+  class Configuration
+    attr_accessor user_class: String?
+    attr_accessor track_ip_addresses: bool
+    attr_accessor store_user_agent: bool
+    attr_accessor default_state_column: Symbol
+    attr_accessor event_table_name: String
+    attr_accessor validate_on_transition: bool
+    attr_accessor dependent: Symbol
+    attr_accessor immutable_events: bool
+
+    def user_model: () -> Class?
+  end
+
+  class Definition
+    attr_reader states: Array[Symbol]
+    attr_reader transitions: Hash[Symbol, Array[Symbol]]
+    attr_reader reject_state: Symbol?
+    attr_reader state_column: Symbol
+
+    def initial_state: () -> Symbol?
+    def forward_targets: (Symbol | String) -> Array[Symbol]
+    def terminal_states: () -> Array[Symbol]
+    def approval_terminal_states: () -> Array[Symbol]
+    def next_state: (Symbol | String, ?to: (Symbol | String)?) -> Symbol
+    def validate!: () -> Definition
+  end
+end

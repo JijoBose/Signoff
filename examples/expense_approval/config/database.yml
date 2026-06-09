@@ -1,0 +1,22 @@
+# PostgreSQL configuration for the signoff example app.
+#
+# Connection details are read from standard PG* environment variables when
+# present (PGHOST, PGPORT, PGUSER, PGPASSWORD), otherwise they fall back to a
+# local PostgreSQL on the default socket/port. The gem requires PostgreSQL
+# (JSONB metadata + GIN index on the events table).
+default: &default
+  adapter: postgresql
+  encoding: unicode
+  pool: <%= ENV.fetch("RAILS_MAX_THREADS", 5) %>
+  host: <%= ENV.fetch("PGHOST", "localhost") %>
+  port: <%= ENV.fetch("PGPORT", 5432) %>
+  username: <%= ENV.fetch("PGUSER", ENV["USER"]) %>
+  password: <%= ENV.fetch("PGPASSWORD", "") %>
+
+development:
+  <<: *default
+  database: expense_approval_development
+
+test:
+  <<: *default
+  database: expense_approval_test

@@ -6,3 +6,14 @@
 /pkg/
 /spec/reports/
 /tmp/
+*.gem
+
+# This gem is tested against a matrix of Rails versions (see Gemfile +
+# RAILS_VERSION), so the lockfile is resolved per-environment rather than
+# committed.
+/Gemfile.lock
+
+# Example app local state
+/examples/**/db/*.sqlite3
+/examples/**/log/*.log
+/examples/**/tmp/
