@@ -471,15 +471,71 @@ the state column for a single model (e.g. `signoff(column: :workflow_state) do`)
 | `state(name, initial: false)` | Declare a state. `initial: true` marks the start state. |
 | `states(*names)` | Declare several states at once. |
 | `initial_state(name)` | Set the start state explicitly (defaults to the first declared). |
-| `transition(from, to:)` | Declare a forward transition. `to:` accepts a symbol or an array. |
+| `transition(from, to:)` | Declare a forward transition. Both `from` and `to:` accept a symbol or an array. |
 | `reject_to(state)` | The state `reject!` moves a record into. |
+| `action(name, to:, from: nil)` | Declare a custom verb (e.g. `:request_changes`). Generates `name!` / `can_name?` and records `action` verbatim. A guarded side transition — never a forward edge. `from:` limits sources (defaults to any non-finalized state). |
 | `allow_transition(from) { \|user[, record]\| ... }` | Authorize transitions **out of** `from`. |
 | `before_transition { \|record, from, to\| ... }` | Run inside the transaction, before the state is written. |
 | `after_transition { \|record, event\| ... }` | Run after the transaction commits (great for jobs/mail). |
 
 Definitions are validated when the class loads. You'll get a descriptive
 `Signoff::DefinitionError` for duplicate states, transitions to/from
-undeclared states, a missing initial state, or an undeclared reject state.
+undeclared states, a missing initial state, an undeclared reject state, or a
+custom `action` that is named after a built-in verb or targets an undeclared
+state.
+
+### Custom actions
+
+`submit`, `approve`, and `reject` cover the common path, but real workflows have
+more verbs — request changes, escalate, cancel, return-to-sender. Declare them
+with `action` and the audit trail stays truthful (the recorded `action` is the
+verb name, not a repurposed `"reject"`):
+
+```ruby
+class Post < ApplicationRecord
+  include Signoff
+
+  signoff do
+    states :draft, :in_review, :approved, :rejected, :changes_requested, :cancelled
+
+    # Several states share one forward edge (re-submission re-enters review):
+    transition %i[draft rejected changes_requested], to: :in_review
+    transition :in_review, to: :approved
+
+    reject_to :rejected
+
+    # A looping off-ramp — re-submission brings it back into review:
+    action :request_changes, from: :in_review, to: :changes_requested
+    # A terminal off-ramp from any in-flight state (no :from given):
+    action :cancel, to: :cancelled
+
+    allow_transition :in_review do |user|
+      user.editor?
+    end
+  end
+end
+
+post.request_changes!(user: current_user, comment: "Tighten the intro")
+post.current_state                  # => :changes_requested
+post.workflow_history.last.action   # => "request_changes"  (truthful)
+post.can_request_changes?(other)    # => true / false (never raises)
+post.submit!                        # changes_requested -> in_review again
+post.cancel!(user: current_user)    # -> cancelled
+```
+
+A custom action behaves like a first-class `reject`:
+
+- It is a **guarded side transition** — its target is never a forward edge, so a
+  state can offer `approve!` *and* `request_changes!`/`cancel!` without making
+  `approve!` ambiguous.
+- It reuses the **source state's `allow_transition` guard**. Unauthorized calls
+  raise `Signoff::UnauthorizedError`; the generated `can_<name>?` predicate reports
+  permission without raising.
+- `from:` limits the permitted source states (a symbol or array). Omit it and the
+  action is allowed from any non-finalized state except its own target.
+- Targets that **loop back** into the flow (like `changes_requested`) count as
+  *in flight* (`pending?` / `.pending`); targets with no way out (like
+  `cancelled`) count as *finalized* — and neither is ever reported as `approved?`.
 
 ## Instance API
 
@@ -491,6 +547,9 @@ Including `Signoff` and declaring a workflow generates:
 report.submit!(user: nil, comment: nil, metadata: {}, to: nil)
 report.approve!(user: nil, comment: nil, metadata: {}, to: nil)
 report.reject!(user: nil, comment: nil, metadata: {})
+
+# Plus one method per declared custom action, e.g.:
+report.request_changes!(user: nil, comment: nil, metadata: {})
 ```
 
 - `submit!` and `approve!` both advance the **single forward transition** from the
@@ -499,6 +558,8 @@ report.reject!(user: nil, comment: nil, metadata: {})
 - When a state has **more than one** forward transition, pass `to:` to disambiguate
   (`report.approve!(to: :finance_review)`).
 - `reject!` moves the record to the `reject_to` state.
+- Each custom `action :name` generates a `name!` method that records `"name"` as
+  the audit `action` (see [Custom actions](#custom-actions)).
 - All accept `ip_address:` and `user_agent:` keyword overrides (see
   [Configuration](#configuration)).
 - Each returns the created `Signoff::Event`.
@@ -521,11 +582,12 @@ report.finance_review?
 ### Authorization predicates
 
 ```ruby
-report.can_approve?(current_user) # => true / false (never raises)
-report.can_reject?(current_user)  # => true / false
+report.can_approve?(current_user)         # => true / false (never raises)
+report.can_reject?(current_user)          # => true / false
+report.can_request_changes?(current_user) # => one per custom action
 ```
 
-Both fall back to `Signoff::Current.user` when no argument is given.
+All fall back to `Signoff::Current.user` when no argument is given.
 
 ### Audit helpers
 

@@ -85,6 +85,30 @@ class Document < ActiveRecord::Base
   end
 end
 
+# Custom actions: a three-way decision (approve / reject / request_changes)
+# whose off-ramp loops back via re-submission, plus a terminal off-ramp
+# (cancel) to exercise finalized-state classification and the implicit
+# (no +from:+) allowed-source default.
+class Article < ActiveRecord::Base
+  include Signoff
+
+  signoff do
+    states :draft, :in_review, :approved, :rejected, :changes_requested, :cancelled
+
+    transition %i[draft rejected changes_requested], to: :in_review
+    transition :in_review, to: :approved
+
+    reject_to :rejected
+
+    action :request_changes, from: :in_review, to: :changes_requested
+    action :cancel, to: :cancelled
+
+    allow_transition :in_review do |user|
+      user.manager?
+    end
+  end
+end
+
 # Has a validation; used to exercise validate_on_transition and rollback.
 class StrictReport < ActiveRecord::Base
   include Signoff
