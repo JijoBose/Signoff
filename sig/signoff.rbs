@@ -38,8 +38,11 @@ module Signoff
   end
 
   class Definition
+    RESERVED_ACTIONS: Array[Symbol]
+
     attr_reader states: Array[Symbol]
     attr_reader transitions: Hash[Symbol, Array[Symbol]]
+    attr_reader actions: Hash[Symbol, Hash[Symbol, untyped]]
     attr_reader reject_state: Symbol?
     attr_reader state_column: Symbol
 
@@ -47,6 +50,12 @@ module Signoff
     def forward_targets: (Symbol | String) -> Array[Symbol]
     def terminal_states: () -> Array[Symbol]
     def approval_terminal_states: () -> Array[Symbol]
+    def finalized_states: () -> Array[Symbol]
+    def action_target_states: () -> Array[Symbol]
+    def action_names: () -> Array[Symbol]
+    def action_for: (Symbol | String) -> Hash[Symbol, untyped]?
+    def action_allowed_from: (Symbol | String) -> Array[Symbol]
+    def add_action: (Symbol | String, to: (Symbol | String), ?from: (Symbol | String | Array[Symbol | String])?) -> void
     def next_state: (Symbol | String, ?to: (Symbol | String)?) -> Symbol
     def validate!: () -> Definition
   end

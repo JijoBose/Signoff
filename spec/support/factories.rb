@@ -28,4 +28,8 @@ FactoryBot.define do
   factory :document do
     sequence(:title) { |n| "Document ##{n}" }
   end
+
+  factory :article do
+    sequence(:title) { |n| "Article ##{n}" }
+  end
 end

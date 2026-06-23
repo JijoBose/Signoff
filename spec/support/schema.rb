@@ -30,6 +30,12 @@ ActiveRecord::Schema.define do
     t.timestamps
   end
 
+  create_table :articles, force: true do |t|
+    t.string :title
+    t.string :approval_state
+    t.timestamps
+  end
+
   create_table :strict_reports, force: true do |t|
     t.string :title
     t.string :approval_state

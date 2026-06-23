@@ -7,6 +7,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Released]
 
+## [0.2.0] - 2026-06-23
+
+### Added
+
+- **Custom action verbs.** Declare a named action inside the `signoff` block —
+  `action(name, to:, from: nil)` — to model any workflow verb beyond the built-in
+  `submit`/`approve`/`reject`. Each declared action generates a `name!` transition
+  method (accepting the usual `user:`, `comment:`, `metadata:`, `ip_address:`,
+  `user_agent:` keywords) and a non-raising `can_name?(user = nil)` predicate, and
+  records a `Signoff::Event` whose `action` is the verb name verbatim — so the
+  audit trail stays semantically truthful (e.g. `request_changes`, `cancel`,
+  `escalate`). Like `reject`, a custom action is a guarded *side transition*: its
+  target is never a forward edge, so it cannot make `approve!` ambiguous. `from:`
+  limits the permitted source states (single state or array) and defaults to every
+  non-finalized state except the action's own target. Custom actions reuse the
+  source state's `allow_transition` guard.
+- **Multi-source forward transitions.** `transition` now accepts an array for
+  `from` as well as `to`, so several states can share one forward edge —
+  `transition [:draft, :rejected, :changes_requested], to: :review`.
+
+### Changed
+
+- `approved?` / the `.approved` scope now exclude custom-action target states, and
+  `pending?` / the `.pending` scope treat a *terminal* custom-action target (e.g.
+  `cancelled`) as finalized while a *looping* target (e.g. `changes_requested`,
+  which re-submits) stays in flight. Workflows without custom actions are
+  unaffected — the finalized set remains exactly the approval terminals plus the
+  reject state.
+
 ## [0.1.0] - 2026-06-05
 
 Initial public release. `signoff` adds concurrency-safe approval workflows
@@ -75,5 +104,6 @@ and 8.x, backed by PostgreSQL — no external services required.
   `MissingColumnError`.
 - **Rails 7.x and 8.x support** on Ruby >= 3.2 with PostgreSQL.
 
-[Unreleased]: https://github.com/JijoBose/Signoff/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/JijoBose/Signoff/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/JijoBose/Signoff/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/JijoBose/Signoff/releases/tag/v0.1.0

@@ -47,6 +47,7 @@ module Signoff
                  dependent: Signoff.configuration.dependent
 
         _define_signoff_predicates(definition)
+        _define_signoff_actions(definition)
         definition
       end
 
@@ -84,11 +85,11 @@ module Signoff
         reject_state ? in_state(reject_state) : none
       end
 
-      # Records that are neither approved nor rejected (still in flight).
+      # Records that are neither approved nor rejected (still in flight). A
+      # custom-action off-ramp that loops back (e.g. +changes_requested+) counts
+      # as in flight; one that terminates (e.g. +cancelled+) counts as finalized.
       def pending
-        definition = signoff_definition!
-        finalized = (definition.approval_terminal_states +
-                     [definition.reject_state].compact).map(&:to_s)
+        finalized = signoff_definition!.finalized_states.map(&:to_s)
         finalized.empty? ? all : where.not(signoff_column => finalized)
       end
 
@@ -101,6 +102,26 @@ module Signoff
           next if method_defined?(predicate) || private_method_defined?(predicate)
 
           define_method(predicate) { current_state == state }
+        end
+      end
+
+      # For each declared custom action, generate a +name!+ transition method
+      # and a +can_name?+ predicate, mirroring the built-in approve!/can_approve?.
+      def _define_signoff_actions(definition)
+        definition.action_names.each do |name|
+          bang = "#{name}!"
+          unless method_defined?(bang) || private_method_defined?(bang)
+            define_method(bang) do |user: nil, comment: nil, metadata: {},
+                                    ip_address: nil, user_agent: nil|
+              _perform_action!(name, user: user, comment: comment, metadata: metadata,
+                                     ip_address: ip_address, user_agent: user_agent)
+            end
+          end
+
+          predicate = "can_#{name}?"
+          next if method_defined?(predicate) || private_method_defined?(predicate)
+
+          define_method(predicate) { |user = nil| _can_perform_action?(name, user) }
         end
       end
     end
@@ -125,7 +146,7 @@ module Signoff
     end
 
     def pending?
-      !approved? && !rejected?
+      !self.class.signoff_definition!.finalized_states.include?(current_state)
     end
 
     # --- transitions -----------------------------------------------------
@@ -239,6 +260,36 @@ module Signoff
       _perform_transition!(action: action, from: from, to: target, user: user,
                            comment: comment, metadata: metadata,
                            ip_address: ip_address, user_agent: user_agent)
+    end
+
+    # Drive a declared custom action: validate the current state is a permitted
+    # source, then record an event whose action is the verb name verbatim.
+    def _perform_action!(name, user:, comment:, metadata:, ip_address:, user_agent:)
+      definition = self.class.signoff_definition!
+      spec = definition.action_for(name)
+      unless spec
+        raise InvalidTransitionError, "no action #{name.inspect} declared for #{self.class.name}"
+      end
+
+      from = current_state
+      allowed = definition.action_allowed_from(name)
+      unless allowed.include?(from)
+        raise InvalidTransitionError,
+              "cannot #{name} from #{from.inspect} " \
+              "(allowed from: #{allowed.inspect})"
+      end
+
+      _perform_transition!(action: name.to_s, from: from, to: spec[:to], user: user,
+                           comment: comment, metadata: metadata,
+                           ip_address: ip_address, user_agent: user_agent)
+    end
+
+    def _can_perform_action?(name, user)
+      definition = self.class.signoff_definition!
+      return false unless definition.action_for(name)
+      return false unless definition.action_allowed_from(name).include?(current_state)
+
+      _guard_satisfied?(current_state, user || Signoff::Current.user)
     end
 
     def _perform_transition!(action:, from:, to:, user:, comment:, metadata:,

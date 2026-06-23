@@ -47,7 +47,9 @@ module Signoff
       @definition.initial_state = name
     end
 
-    # Declare a forward transition. +to+ accepts a single state or an array.
+    # Declare a forward transition. Both +from+ and +to+ accept a single state
+    # or an array, so several source states can share one forward edge
+    # (e.g. +transition [:draft, :rejected], to: :review+).
     def transition(from, to:)
       @definition.add_transition(from, to)
     end
@@ -55,6 +57,22 @@ module Signoff
     # The state a record moves to when +reject!+ is called.
     def reject_to(state)
       @definition.reject_state = state
+    end
+
+    # Declare a named custom action. It generates a +name!+ transition method
+    # and a +can_name?+ predicate on the model, records an event whose +action+
+    # is the name verbatim, and is authorized by the same +allow_transition+
+    # guard as the source state. Like +reject+, the target is a side-transition
+    # (never a forward edge), so +approve!+ stays unambiguous. This is the
+    # extension point for modelling any workflow verb beyond submit/approve/reject.
+    #
+    #   action :request_changes, from: :pending_review, to: :changes_requested
+    #   action :cancel,          to: :cancelled            # from any in-flight state
+    #
+    # +from+ is optional and may be a single state or an array; when omitted the
+    # action is allowed from every non-finalized state except its own target.
+    def action(name, to:, from: nil)
+      @definition.add_action(name, to: to, from: from)
     end
 
     # Authorize transitions out of +from_state+. The block receives the acting
